@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0F2744">
+  <meta name="description" content="VoltCampo — Analisador de qualidade de energia, fator de potência (PRODIST Módulo 8 / REN ANEEL 1.000/2021), banco de capacitores e laudo técnico em PDF.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>VoltCampo — Analisador de Energia</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230F2744'/%3E%3Cpolygon points='35,10 18,35 31,35 27,54 46,29 33,29' fill='%23FACC15'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --navy: #0F2744;
+      --navy-light: #1B3B63;
+      --blue: #2563EB;
+      --bg: #F3F6FA;
+      --card: #FFFFFF;
+      --text: #1E293B;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --green: #16A34A;
+      --green-bg: #DCFCE7;
+      --yellow: #D97706;
+      --yellow-bg: #FEF3C7;
+      --red: #DC2626;
+      --red-bg: #FEE2E2;
+      --radius: 14px;
+      --shadow: 0 2px 10px rgba(15, 39, 68, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+      min-height: 100vh;
+    }
+
+    .app-header {
+      background: linear-gradient(135deg, var(--navy) 0%, var(--navy-light) 100%);
+      color: #FFFFFF;
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 2px 12px rgba(15, 39, 68, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .app-brand { display: flex; align-items: center; gap: 10px; }
+    .app-logo {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: rgba(255,255,255,0.12);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0;
+    }
+    .app-title h1 { font-size: 1.04rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.01em; }
+    .app-title p { font-size: 0.72rem; opacity: 0.84; }
+    .btn-install {
+      display: none; background: #FACC15; color: var(--navy); border: none;
+      padding: 6px 11px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; cursor: pointer;
+    }
+
+    .main-wrap { max-width: 720px; margin: 0 auto; padding: 14px 14px 20px; }
+    .tab-panel { display: none; animation: fadeIn 0.18s ease; }
+    .tab-panel.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+    .card-title {
+      font-size: 0.92rem; font-weight: 700; color: var(--navy);
+      margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .badge {
+      font-size: 0.7rem; font-weight: 700; padding: 3px 8px;
+      border-radius: 20px; text-transform: uppercase; letter-spacing: 0.02em;
+    }
+    .badge-ok { background: var(--green-bg); color: var(--green); }
+    .badge-warn { background: var(--yellow-bg); color: var(--yellow); }
+    .badge-crit { background: var(--red-bg); color: var(--red); }
+    .badge-info { background: #E0F2FE; color: #0369A1; }
+
+    .preset-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .btn-preset {
+      background: #FFFFFF; border: 1.5px solid var(--border);
+      border-radius: 11px; padding: 10px; text-align: left; cursor: pointer;
+    }
+    .btn-preset:active { transform: scale(0.98); }
+    .btn-preset strong { display: block; font-size: 0.82rem; color: var(--navy); margin-bottom: 2px; }
+    .btn-preset span { display: block; font-size: 0.72rem; color: var(--muted); }
+    .btn-preset.danger-preset { border-color: #FCA5A5; background: #FFF5F5; }
+    .btn-preset.ok-preset { border-color: #86EFAC; background: #F0FDF4; }
+
+    .field { margin-bottom: 11px; }
+    .field:last-child { margin-bottom: 0; }
+    .field label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 10px 11px; border: 1.5px solid var(--border);
+      border-radius: 9px; font-size: 0.94rem; color: var(--text);
+      background: #F8FAFC; font-family: inherit;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus {
+      outline: none; border-color: var(--blue); background: #FFFFFF;
+    }
+    .field textarea { min-height: 78px; resize: vertical; line-height: 1.45; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+    .fp-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .fp-value-pill { font-size: 1rem; font-weight: 800; color: var(--navy); background: #E2E8F0; padding: 2px 10px; border-radius: 8px; }
+    input[type="range"] { width: 100%; accent-color: var(--navy); height: 6px; cursor: pointer; }
+    .fp-scale { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--muted); margin-top: 3px; }
+
+    .btn {
+      width: 100%; padding: 12px 14px; border: none; border-radius: 10px;
+      font-size: 0.92rem; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    }
+    .btn:active { transform: scale(0.985); }
+    .btn-primary { background: var(--navy); color: #FFFFFF; }
+    .btn-green { background: #15803D; color: #FFFFFF; }
+    .btn-outline { background: #FFFFFF; color: var(--navy); border: 1.5px solid var(--navy); }
+    .btn-soft { background: #E2E8F0; color: var(--text); }
+    .btn-sm { padding: 8px 11px; font-size: 0.8rem; width: auto; }
+
+    .status-hero {
+      border-radius: var(--radius); padding: 16px; margin-bottom: 12px;
+      display: flex; align-items: flex-start; gap: 12px; border: 1.5px solid transparent;
+    }
+    .status-hero.ok { background: var(--green-bg); border-color: #86EFAC; color: #14532D; }
+    .status-hero.warn { background: var(--yellow-bg); border-color: #FCD34D; color: #78350F; }
+    .status-hero.crit { background: var(--red-bg); border-color: #FCA5A5; color: #7F1D1D; }
+    .status-dot {
+      width: 38px; height: 38px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.25rem; flex-shrink: 0; background: rgba(255,255,255,0.75);
+    }
+    .status-hero h2 { font-size: 1rem; margin-bottom: 3px; }
+    .status-hero p { font-size: 0.82rem; line-height: 1.4; opacity: 0.92; }
+
+    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 12px; }
+    .kpi-box {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; box-shadow: var(--shadow);
+    }
+    .kpi-label { font-size: 0.73rem; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 1.35rem; font-weight: 800; color: var(--navy); margin: 2px 0; }
+    .kpi-sub { font-size: 0.72rem; color: var(--muted); }
+
+    .phase-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 0.86rem;
+    }
+    .phase-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .phase-name { font-weight: 700; color: var(--navy); }
+    .phase-metrics { color: var(--text); font-weight: 600; }
+
+    .chart-box { width: 100%; overflow-x: auto; padding-top: 4px; }
+    .chart-box svg { width: 100%; height: auto; display: block; }
+
+    .cap-result {
+      background: linear-gradient(135deg, #0F2744 0%, #1E40AF 100%);
+      color: #FFFFFF; border-radius: 12px; padding: 16px; margin-bottom: 12px;
+    }
+    .cap-result .lbl { font-size: 0.76rem; opacity: 0.85; text-transform: uppercase; letter-spacing: 0.04em; }
+    .cap-result .big { font-size: 1.8rem; font-weight: 800; margin: 4px 0; color: #FACC15; }
+    .cap-result .desc { font-size: 0.82rem; opacity: 0.92; line-height: 1.45; }
+
+    .pill-group { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .pill-btn {
+      padding: 9px 6px; border-radius: 9px; border: 1.5px solid var(--border);
+      background: #F8FAFC; font-weight: 700; font-size: 0.84rem; color: var(--text); cursor: pointer;
+    }
+    .pill-btn.active { background: var(--navy); color: #FFFFFF; border-color: var(--navy); }
+
+    .csv-box { border: 1.5px dashed #94A3B8; border-radius: 10px; padding: 12px; background: #F8FAFC; text-align: center; }
+    .csv-box p { font-size: 0.78rem; color: var(--muted); margin-bottom: 8px; }
+    .csv-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .csv-status { margin-top: 8px; font-size: 0.78rem; font-weight: 600; color: var(--green); display: none; }
+
+    .hist-item {
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+      margin-bottom: 8px; background: #F8FAFC;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .hist-info strong { display: block; font-size: 0.86rem; color: var(--navy); }
+    .hist-info span { display: block; font-size: 0.74rem; color: var(--muted); }
+    .hist-btns { display: flex; gap: 6px; flex-shrink: 0; }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #FFFFFF;
+      border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(4, 1fr);
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); z-index: 60;
+      box-shadow: 0 -2px 12px rgba(15, 39, 68, 0.07);
+    }
+    .nav-btn {
+      background: none; border: none; display: flex; flex-direction: column;
+      align-items: center; gap: 3px; padding: 5px 2px;
+      color: var(--muted); font-size: 0.7rem; font-weight: 600; cursor: pointer;
+    }
+    .nav-btn .ico { font-size: 1.2rem; line-height: 1; }
+    .nav-btn.active { color: var(--navy); font-weight: 800; }
+
+    .toast {
+      position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: #0F172A; color: #FFFFFF; padding: 10px 16px; border-radius: 24px;
+      font-size: 0.82rem; font-weight: 600; opacity: 0; pointer-events: none;
+      transition: all 0.25s ease; z-index: 100; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .footer-privacy { text-align: center; font-size: 0.75rem; color: var(--muted); margin-top: 14px; }
+    .footer-privacy a { color: var(--navy); font-weight: 600; text-decoration: none; }
+
+    #print-report { display: none; }
+
+    @media print {
+      @page { size: A4 portrait; margin: 14mm; }
+      body { background: #FFFFFF; padding: 0; color: #111827; font-size: 10pt; }
+      .app-header, .main-wrap, .bottom-nav, .toast { display: none !important; }
+      #print-report { display: block !important; }
+      .pr-header {
+        border-bottom: 2.5px solid #0F2744; padding-bottom: 10px; margin-bottom: 14px;
+        display: flex; justify-content: space-between; align-items: flex-end;
+      }
+      .pr-header h1 { font-size: 14pt; color: #0F2744; margin-bottom: 2px; }
+      .pr-header p { font-size: 8.5pt; color: #475569; }
+      .pr-meta { text-align: right; font-size: 8.5pt; color: #334155; }
+      .pr-sec-title {
+        background: #F1F5F9; border-left: 4px solid #0F2744; padding: 5px 9px;
+        font-weight: 700; font-size: 9.5pt; color: #0F2744; margin: 12px 0 8px; text-transform: uppercase;
+      }
+      .pr-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 8.8pt; }
+      .pr-table th, .pr-table td { border: 1px solid #CBD5E1; padding: 5px 8px; text-align: left; }
+      .pr-table th { background: #F8FAFC; color: #0F2744; font-weight: 700; }
+      .pr-box {
+        border: 1px solid #CBD5E1; border-radius: 6px; padding: 9px 11px;
+        margin-bottom: 10px; font-size: 9pt; line-height: 1.48; white-space: pre-line;
+      }
+      .pr-sig { margin-top: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; text-align: center; font-size: 8.5pt; }
+      .pr-sig-line { border-top: 1px solid #334155; padding-top: 6px; margin-top: 28px; }
+      .pr-footnote { margin-top: 16px; font-size: 7.5pt; color: #64748B; border-top: 1px solid #E2E8F0; padding-top: 6px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="app-header">
+    <div class="app-brand">
+      <div class="app-logo">⚡</div>
+      <div class="app-title">
+        <h1>VoltCampo</h1>
+        <p>Qualidade de Energia • PRODIST Mód. 8</p>
+      </div>
+    </div>
+    <button id="btnInstall" class="btn-install" type="button">⬇ Instalar</button>
+  </header>
+
+  <main class="main-wrap">
+
+    <section id="tab-medir" class="tab-panel active">
+      <div class="preset-row">
+        <button type="button" class="btn-preset danger-preset" onclick="applyPreset('clinica')">
+          <strong>🏥 Clínica c/ Multa</strong>
+          <span>220/127V • FP 0,81 • Fase C alta</span>
+        </button>
+        <button type="button" class="btn-preset ok-preset" onclick="applyPreset('normal')">
+          <strong>✅ Quadro Normal</strong>
+          <span>380/220V • FP 0,95 • Equilibrado</span>
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>1. Padrão da Rede Elétrica</span>
+          <span class="badge badge-info" id="badgeNominal">F-N: 127V</span>
+        </div>
+        <div class="field">
+          <label for="sysType">Tipo de Sistema</label>
+          <select id="sysType" onchange="onSystemChange()">
+            <option value="tri220">Trifásico 220/127V (Tensão Fase-Neutro = 127V)</option>
+            <option value="tri380">Trifásico 380/220V (Tensão Fase-Neutro = 220V)</option>
+            <option value="bi220">Bifásico 220/127V (2 Fases + Neutro, F-N = 127V)</option>
+            <option value="mono127">Monofásico 127V (1 Fase + Neutro)</option>
+            <option value="mono220">Monofásico 220V (1 Fase + Neutro)</option>
+          </select>
+        </div>
+
+        <div class="grid-3" style="margin-top:10px;">
+          <div class="field" id="wrapVA">
+            <label for="vA">Tensão A (V)</label>
+            <input type="number" id="vA" step="0.1" value="124.5" oninput="recalcAll()">
+          </div>
+          <div class="field" id="wrapVB">
+            <label for="vB">Tensão B (V)</label>
+            <input type="number" id="vB" step="0.1" value="122.0" oninput="recalcAll()">
+          </div>
+          <div class="field" id="wrapVC">
+            <label for="vC">Tensão C (V)</label>
+            <input type="number" id="vC" step="0.1" value="115.2" oninput="recalcAll()">
+          </div>
+        </div>
+
+        <div class="grid-3" style="margin-top:8px;">
+          <div class="field" id="wrapIA">
+            <label for="iA">Corrente A (A)</label>
+            <input type="number" id="iA" step="0.1" value="68.0" oninput="recalcAll()">
+          </div>
+          <div class="field" id="wrapIB">
+            <label for="iB">Corrente B (A)</label>
+            <input type="number" id="iB" step="0.1" value="72.5" oninput="recalcAll()">
+          </div>
+          <div class="field" id="wrapIC">
+            <label for="iC">Corrente C (A)</label>
+            <input type="number" id="iC" step="0.1" value="94.0" oninput="recalcAll()">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>2. Fator de Potência (FP)</span>
+          <span class="badge badge-warn" id="badgeFPInput">Abaixo de 0,92</span>
+        </div>
+        <div class="fp-header">
+          <span style="font-size:0.8rem;color:var(--muted);">Arraste ou digite o FP medido</span>
+          <span class="fp-value-pill" id="fpDisplay">0,81</span>
+        </div>
+        <input type="range" id="fpRange" min="0.50" max="1.00" step="0.01" value="0.81" oninput="syncFP('range')">
+        <div class="fp-scale">
+          <span>0,50 (Crítico)</span>
+          <span>0,92 (Limite ANEEL)</span>
+          <span>1,00</span>
+        </div>
+        <div class="grid-2" style="margin-top:10px;">
+          <div class="field">
+            <label for="fpInput">FP Exato</label>
+            <input type="number" id="fpInput" min="0.50" max="1.00" step="0.01" value="0.81" oninput="syncFP('input')">
+          </div>
+          <div class="field">
+            <label for="demandaContratada">Demanda Contratada (kW)</label>
+            <input type="number" id="demandaContratada" placeholder="Opcional (Ex: 45)" step="0.5" oninput="recalcAll()">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>3. Importar CSV do Analisador (Opcional)</span></div>
+        <div class="csv-box">
+          <p>Importe medições em CSV (Fluke, Embrasul, Kron, Minipa) com colunas VA, VB, VC, IA, IB, IC, FP.</p>
+          <div class="csv-actions">
+            <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+              📂 Escolher CSV
+              <input type="file" id="csvFile" accept=".csv,.txt" style="display:none;" onchange="handleCSV(event)">
+            </label>
+            <button type="button" class="btn btn-soft btn-sm" onclick="downloadSampleCSV()">⬇ Modelo CSV</button>
+          </div>
+          <div id="csvStatus" class="csv-status"></div>
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-primary" onclick="switchTab('diagnostico')">Ver Diagnóstico Completo →</button>
+    </section>
+
+    <section id="tab-diagnostico" class="tab-panel">
+      <div id="statusHero" class="status-hero crit">
+        <div class="status-dot" id="statusIcon">🚨</div>
+        <div>
+          <h2 id="statusTitle">Diagnóstico</h2>
+          <p id="statusDesc"></p>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-label">Potência Ativa (P)</div>
+          <div class="kpi-val" id="kpiKW">0,00 kW</div>
+          <div class="kpi-sub">Trabalho real consumido</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">Potência Aparente (S)</div>
+          <div class="kpi-val" id="kpiKVA">0,00 kVA</div>
+          <div class="kpi-sub">Carga no transformador</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">Potência Reativa (Q)</div>
+          <div class="kpi-val" id="kpiKVAR">0,00 kVAr</div>
+          <div class="kpi-sub" id="kpiFPSub">FP: 0,81</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">Desequilíbrio Corrente</div>
+          <div class="kpi-val" id="kpiUnbal">0,0%</div>
+          <div class="kpi-sub" id="kpiUnbalSub">Referência: até 10%</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Tensão por Fase (PRODIST Mód. 8)</span>
+          <span class="badge badge-info" id="badgeProdistRange">117V – 133V</span>
+        </div>
+        <div id="phaseList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Gráfico de Tensão e Corrente por Fase</span></div>
+        <div class="chart-box" id="svgChartContainer"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Resumo Técnico de Campo</span></div>
+        <ul id="diagBullets" style="padding-left:18px;font-size:0.84rem;line-height:1.55;color:var(--text);"></ul>
+      </div>
+
+      <div class="grid-2">
+        <button type="button" class="btn btn-primary" onclick="switchTab('capacitores')">Calcular Capacitores →</button>
+        <button type="button" class="btn btn-outline" onclick="switchTab('laudo')">Ir para Laudo PDF</button>
+      </div>
+    </section>
+
+    <section id="tab-capacitores" class="tab-panel">
+      <div class="card">
+        <div class="card-title"><span>Meta de Fator de Potência</span></div>
+        <p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;">
+          A REN ANEEL nº 1.000/2021 exige FP mínimo de <strong>0,92</strong>. Recomenda-se projetar para <strong>0,95</strong> para manter folga operacional.
+        </p>
+        <div class="pill-group">
+          <button type="button" class="pill-btn" data-fp="0.92" onclick="setTargetFP(0.92)">0,92 (Mínimo)</button>
+          <button type="button" class="pill-btn active" data-fp="0.95" onclick="setTargetFP(0.95)">0,95 (Ideal)</button>
+          <button type="button" class="pill-btn" data-fp="0.98" onclick="setTargetFP(0.98)">0,98 (Folga)</button>
+        </div>
+      </div>
+
+      <div class="cap-result">
+        <div class="lbl">Banco de Capacitores Necessário</div>
+        <div class="big" id="capKvarExact">0,00 kVAr</div>
+        <div class="desc" id="capRecommendation"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Simulador de Multa e Retorno (Payback)</span></div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="consumoMes">Consumo Mensal (kWh)</label>
+            <input type="number" id="consumoMes" value="12000" step="100" oninput="recalcAll()">
+          </div>
+          <div class="field">
+            <label for="tarifaKwh">Tarifa Energia (R$/kWh)</label>
+            <input type="number" id="tarifaKwh" value="0.72" step="0.01" oninput="recalcAll()">
+          </div>
+        </div>
+        <div class="field" style="margin-top:8px;">
+          <label for="custoBanco">Custo Estimado do Banco + Instalação (R$)</label>
+          <input type="number" id="custoBanco" value="4800" step="100" oninput="recalcAll()">
+        </div>
+
+        <div class="kpi-grid" style="margin-top:12px;margin-bottom:0;">
+          <div class="kpi-box" style="background:#FFF5F5;border-color:#FECACA;">
+            <div class="kpi-label">Multa Estimada / Mês</div>
+            <div class="kpi-val" style="color:var(--red);font-size:1.18rem;" id="multaMes">R$ 0,00</div>
+            <div class="kpi-sub">Fator ERE (0,92/FP - 1)</div>
+          </div>
+          <div class="kpi-box" style="background:#F0FDF4;border-color:#BBF7D0;">
+            <div class="kpi-label">Retorno do Investimento</div>
+            <div class="kpi-val" style="color:var(--green);font-size:1.18rem;" id="paybackMes">—</div>
+            <div class="kpi-sub" id="economiaAno">Economia anual: R$ 0</div>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-primary" onclick="switchTab('laudo')">Montar Laudo Técnico →</button>
+    </section>
+
+    <section id="tab-laudo" class="tab-panel">
+      <div class="card">
+        <div class="card-title">
+          <span>Dados do Cliente e Vistoria</span>
+          <button type="button" class="btn btn-soft btn-sm" onclick="saveToHistory()">💾 Salvar</button>
+        </div>
+        <div class="field">
+          <label for="cliNome">Cliente / Local Vistoriado</label>
+          <input type="text" id="cliNome" placeholder="Ex: Clínica Exemplo — QGBT Térreo">
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="cliEnd">Cidade / Endereço</label>
+            <input type="text" id="cliEnd" placeholder="Ex: Rio de Janeiro, RJ">
+          </div>
+          <div class="field">
+            <label for="cliData">Data da Medição</label>
+            <input type="date" id="cliData">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Rastreabilidade do Instrumento (Calibração)</span></div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="instModelo">Modelo do Aparelho</label>
+            <input type="text" id="instModelo" placeholder="Ex: Fluke 435-II / Minipa">
+          </div>
+          <div class="field">
+            <label for="instSerie">Nº de Série</label>
+            <input type="text" id="instSerie" placeholder="Ex: SN-20264810">
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:8px;">
+          <div class="field">
+            <label for="instCert">Certificado RBC / Inmetro</label>
+            <input type="text" id="instCert" placeholder="Ex: RBC-1452/2026">
+          </div>
+          <div class="field">
+            <label for="instVal">Validade Calibração</label>
+            <input type="text" id="instVal" placeholder="Ex: 12/2027">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Conclusão Técnica (Editável)</span>
+          <button type="button" class="btn btn-soft btn-sm" onclick="fillAutoConclusion(true)">↻ Gerar Auto</button>
+        </div>
+        <div class="field">
+          <textarea id="obsTecnica"></textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Seu Perfil Profissional (Salvo no Celular)</span>
+          <button type="button" class="btn btn-soft btn-sm" onclick="saveProfile()">Salvar Perfil</button>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="profEmpresa">Empresa / Razão Social</label>
+            <input type="text" id="profEmpresa" value="GMN Carvalho Engenharia">
+          </div>
+          <div class="field">
+            <label for="profNome">Responsável Técnico</label>
+            <input type="text" id="profNome" value="Alexandre Carvalho dos Santos">
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:8px;">
+          <div class="field">
+            <label for="profRegistro">Registro (CREA / CFT)</label>
+            <input type="text" id="profRegistro" value="Engenheiro Eletricista | CREA-RJ">
+          </div>
+          <div class="field">
+            <label for="profContato">Telefone / E-mail</label>
+            <input type="text" id="profContato" value="(21) 98344-6910">
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:12px;">
+        <button type="button" class="btn btn-primary" onclick="generatePDF()">📄 Gerar Laudo PDF</button>
+        <button type="button" class="btn btn-green" onclick="copyWhatsApp()">💬 Copiar p/ WhatsApp</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Histórico Salvo no Aparelho</span>
+          <button type="button" class="btn btn-soft btn-sm" onclick="clearHistory()">Limpar Tudo</button>
+        </div>
+        <div id="historyList"></div>
+      </div>
+
+      <div class="footer-privacy">
+        VoltCampo • Dados salvos apenas no seu aparelho • <a href="./privacidade.html">Política de Privacidade</a>
+      </div>
+    </section>
+
+  </main>
+
+  <nav class="bottom-nav" aria-label="Navegação Principal">
+    <button type="button" class="nav-btn active" data-tab="medir" onclick="switchTab('medir')">
+      <span class="ico">⚡</span><span>Medir</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="diagnostico" onclick="switchTab('diagnostico')">
+      <span class="ico">📊</span><span>Diagnóstico</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="capacitores" onclick="switchTab('capacitores')">
+      <span class="ico">🔋</span><span>Capacitores</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="laudo" onclick="switchTab('laudo')">
+      <span class="ico">📄</span><span>Laudo</span>
+    </button>
+  </nav>
+
+  <div id="toast" class="toast"></div>
+
+  <article id="print-report">
+    <div class="pr-header">
+      <div>
+        <h1 id="prEmpresa">GMN Carvalho Engenharia</h1>
+        <p>LAUDO TÉCNICO DE QUALIDADE DE ENERGIA E FATOR DE POTÊNCIA</p>
+        <p id="prProfInfo"></p>
+      </div>
+      <div class="pr-meta">
+        <div><strong>Data:</strong> <span id="prData"></span></div>
+        <div><strong>Normas:</strong> PRODIST Mód. 8 / REN ANEEL 1.000</div>
+        <div><strong>Sistema:</strong> <span id="prSistema"></span></div>
+      </div>
+    </div>
+
+    <div class="pr-sec-title">1. Identificação do Cliente e Instrumentação</div>
+    <table class="pr-table">
+      <tbody>
+        <tr>
+          <th style="width:22%;">Cliente / Local</th>
+          <td style="width:28%;" id="prCliente"></td>
+          <th style="width:22%;">Instrumento</th>
+          <td style="width:28%;" id="prInst"></td>
+        </tr>
+        <tr>
+          <th>Endereço / Cidade</th>
+          <td id="prEnd"></td>
+          <th>Nº Série / Cert. RBC</th>
+          <td id="prCert"></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="pr-sec-title">2. Resultados Elétricos e Conformidade (PRODIST Módulo 8)</div>
+    <table class="pr-table">
+      <thead>
+        <tr>
+          <th>Potência Ativa (P)</th>
+          <th>Potência Aparente (S)</th>
+          <th>Potência Reativa (Q)</th>
+          <th>Fator de Potência (FP)</th>
+          <th>Desequilíbrio (I)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td id="prKW"></td>
+          <td id="prKVA"></td>
+          <td id="prKVAR"></td>
+          <td id="prFP"></td>
+          <td id="prUnbal"></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <table class="pr-table">
+      <thead>
+        <tr>
+          <th>Fase</th>
+          <th>Tensão Medida (V)</th>
+          <th>Faixa Adequada ANEEL</th>
+          <th>Situação Tensão</th>
+          <th>Corrente Medida (A)</th>
+        </tr>
+      </thead>
+      <tbody id="prPhaseBody"></tbody>
+    </table>
+
+    <div class="pr-sec-title">3. Gráfico Comparativo das Grandezas</div>
+    <div id="prChartSlot" style="margin-bottom:10px;"></div>
+
+    <div class="pr-sec-title">4. Correção de Fator de Potência (Banco de Capacitores)</div>
+    <div class="pr-box" id="prCapBox"></div>
+
+    <div class="pr-sec-title">5. Diagnóstico Técnico e Recomendações</div>
+    <div class="pr-box" id="prObsBox"></div>
+
+    <div class="pr-sig">
+      <div>
+        <div class="pr-sig-line">
+          <strong id="prSigNome"></strong><br>
+          <span id="prSigReg"></span><br>
+          ART / TRT Nº: _______________________
+        </div>
+      </div>
+      <div>
+        <div class="pr-sig-line">
+          <strong>Ciência do Cliente / Contratante</strong><br>
+          <span id="prSigCli"></span><br>
+          Data: ____ / ____ / ________
+        </div>
+      </div>
+    </div>
+
+    <div class="pr-footnote">
+      Documento gerado pelo aplicativo VoltCampo. A validade metrológica deste laudo está vinculada à calibração vigente do instrumento citado e à respectiva ART/TRT emitida junto ao conselho profissional.
+    </div>
+  </article>
+
+  <script>
+    let targetFP = 0.95;
+    let lastCalc = {};
+    let deferredInstallPrompt = null;
+    let userEditedConclusion = false;
+
+    const SYSTEMS = {
+      tri220:  { name: 'Trifásico 220/127V', phases: 3, vNom: 127, okMin: 117, okMax: 133, precMin: 110, precMax: 135 },
+      tri380:  { name: 'Trifásico 380/220V', phases: 3, vNom: 220, okMin: 202, okMax: 231, precMin: 191, precMax: 233 },
+      bi220:   { name: 'Bifásico 220/127V',  phases: 2, vNom: 127, okMin: 117, okMax: 133, precMin: 110, precMax: 135 },
+      mono127: { name: 'Monofásico 127V',    phases: 1, vNom: 127, okMin: 117, okMax: 133, precMin: 110, precMax: 135 },
+      mono220: { name: 'Monofásico 220V',    phases: 1, vNom: 220, okMin: 202, okMax: 231, precMin: 191, precMax: 233 }
+    };
+
+    const COMMERCIAL_STEPS = [2.5, 5, 7.5, 10, 12.5, 15, 20, 25, 30, 35, 40, 45, 50, 60, 75, 90, 100, 120, 150, 200, 250, 300];
+    const fmt = (n, dec = 2) => Number(n || 0).toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    const fmtBRL = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + tabId).classList.add('active');
+      document.querySelector('.nav-btn[data-tab="' + tabId + '"]').classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      recalcAll();
+    }
+
+    function onSystemChange() {
+      const sys = SYSTEMS[document.getElementById('sysType').value];
+      document.getElementById('badgeNominal').textContent = 'F-N: ' + sys.vNom + 'V';
+      document.getElementById('wrapVB').style.display = sys.phases >= 2 ? 'block' : 'none';
+      document.getElementById('wrapIB').style.display = sys.phases >= 2 ? 'block' : 'none';
+      document.getElementById('wrapVC').style.display = sys.phases === 3 ? 'block' : 'none';
+      document.getElementById('wrapIC').style.display = sys.phases === 3 ? 'block' : 'none';
+
+      const currVA = parseFloat(document.getElementById('vA').value) || 0;
+      if (sys.vNom === 220 && currVA < 160) {
+        document.getElementById('vA').value = '220.0';
+        document.getElementById('vB').value = '219.5';
+        document.getElementById('vC').value = '221.0';
+      } else if (sys.vNom === 127 && currVA > 160) {
+        document.getElementById('vA').value = '126.5';
+        document.getElementById('vB').value = '125.0';
+        document.getElementById('vC').value = '126.0';
+      }
+      recalcAll();
+    }
+
+    function syncFP(source) {
+      const range = document.getElementById('fpRange');
+      const input = document.getElementById('fpInput');
+      let val = source === 'range' ? parseFloat(range.value) : parseFloat(input.value);
+      if (isNaN(val)) return;
+      val = Math.max(0.50, Math.min(1.00, val));
+      if (source === 'range') input.value = val.toFixed(2);
+      else range.value = val.toFixed(2);
+      recalcAll();
+    }
+
+    function setTargetFP(val) {
+      targetFP = val;
+      document.querySelectorAll('.pill-btn').forEach(btn => {
+        btn.classList.toggle('active', parseFloat(btn.dataset.fp) === val);
+      });
+      recalcAll();
+    }
+
+    function applyPreset(type) {
+      userEditedConclusion = false;
+      if (type === 'clinica') {
+        document.getElementById('sysType').value = 'tri220';
+        onSystemChange();
+        document.getElementById('vA').value = '124.5';
+        document.getElementById('vB').value = '122.0';
+        document.getElementById('vC').value = '114.8';
+        document.getElementById('iA').value = '68.0';
+        document.getElementById('iB').value = '72.5';
+        document.getElementById('iC').value = '95.0';
+        document.getElementById('fpRange').value = '0.81';
+        document.getElementById('fpInput').value = '0.81';
+        document.getElementById('consumoMes').value = '14500';
+        document.getElementById('cliNome').value = 'Clínica Exemplo — QGBT Principal';
+        showToast('Cenário "Clínica c/ Multa" carregado');
+      } else {
+        document.getElementById('sysType').value = 'tri380';
+        onSystemChange();
+        document.getElementById('vA').value = '221.0';
+        document.getElementById('vB').value = '219.8';
+        document.getElementById('vC').value = '220.4';
+        document.getElementById('iA').value = '48.0';
+        document.getElementById('iB').value = '46.5';
+        document.getElementById('iC').value = '49.2';
+        document.getElementById('fpRange').value = '0.95';
+        document.getElementById('fpInput').value = '0.95';
+        document.getElementById('consumoMes').value = '10000';
+        document.getElementById('cliNome').value = 'Quadro Geral — Condição Normal';
+        showToast('Cenário "Quadro Normal" carregado');
+      }
+      recalcAll();
+    }
+
+    function classifyVoltage(v, sys) {
+      if (v >= sys.okMin && v <= sys.okMax) return { label: 'Adequada', level: 'ok', badge: 'badge-ok' };
+      if ((v >= sys.precMin && v < sys.okMin) || (v > sys.okMax && v <= sys.precMax)) {
+        return { label: 'Precária', level: 'warn', badge: 'badge-warn' };
+      }
+      return { label: 'Crítica', level: 'crit', badge: 'badge-crit' };
+    }
+
+    function getCommercialBank(kvar) {
+      if (kvar <= 0.1) return 0;
+      for (const step of COMMERCIAL_STEPS) {
+        if (step >= kvar) return step;
+      }
+      return Math.ceil(kvar / 25) * 25;
+    }
+
+    function recalcAll() {
+      const sysKey = document.getElementById('sysType').value;
+      const sys = SYSTEMS[sysKey];
+      const vVals = [
+        Math.max(0, parseFloat(document.getElementById('vA').value) || 0),
+        Math.max(0, parseFloat(document.getElementById('vB').value) || 0),
+        Math.max(0, parseFloat(document.getElementById('vC').value) || 0)
+      ].slice(0, sys.phases);
+      const iVals = [
+        Math.max(0, parseFloat(document.getElementById('iA').value) || 0),
+        Math.max(0, parseFloat(document.getElementById('iB').value) || 0),
+        Math.max(0, parseFloat(document.getElementById('iC').value) || 0)
+      ].slice(0, sys.phases);
+
+      let fp = parseFloat(document.getElementById('fpInput').value);
+      if (isNaN(fp)) fp = 0.92;
+      fp = Math.max(0.50, Math.min(1.00, fp));
+
+      document.getElementById('fpDisplay').textContent = fmt(fp, 2);
+      const badgeFP = document.getElementById('badgeFPInput');
+      if (fp < 0.88) { badgeFP.textContent = 'Crítico — Multa ANEEL'; badgeFP.className = 'badge badge-crit'; }
+      else if (fp < 0.92) { badgeFP.textContent = 'Abaixo de 0,92'; badgeFP.className = 'badge badge-warn'; }
+      else { badgeFP.textContent = 'Conforme (≥ 0,92)'; badgeFP.className = 'badge badge-ok'; }
+
+      let kva = 0;
+      for (let idx = 0; idx < sys.phases; idx++) kva += (vVals[idx] * iVals[idx]) / 1000;
+      const kw = kva * fp;
+      const kvar = kva * Math.sqrt(Math.max(0, 1 - fp * fp));
+
+      let unbalPct = 0;
+      if (sys.phases > 1) {
+        const avgI = iVals.reduce((a, b) => a + b, 0) / sys.phases;
+        if (avgI > 0) unbalPct = (Math.max(...iVals.map(v => Math.abs(v - avgI))) / avgI) * 100;
+      }
+
+      const phaseNames = ['Fase A', 'Fase B', 'Fase C'];
+      const phaseResults = vVals.map((v, i) => ({ name: phaseNames[i], v, i: iVals[i], status: classifyVoltage(v, sys) }));
+
+      const demContratada = parseFloat(document.getElementById('demandaContratada').value) || 0;
+      const demExcedida = demContratada > 0 && kw > demContratada * 1.05;
+
+      let qcNeeded = 0;
+      if (fp < targetFP && kw > 0) {
+        qcNeeded = Math.max(0, kw * (Math.tan(Math.acos(fp)) - Math.tan(Math.acos(targetFP))));
+      }
+      const bankCommercial = getCommercialBank(qcNeeded);
+
+      const consumoMes = Math.max(0, parseFloat(document.getElementById('consumoMes').value) || 0);
+      const tarifaKwh = Math.max(0, parseFloat(document.getElementById('tarifaKwh').value) || 0);
+      const custoBanco = Math.max(0, parseFloat(document.getElementById('custoBanco').value) || 0);
+      const multaMensal = fp < 0.92 ? consumoMes * ((0.92 / fp) - 1) * tarifaKwh : 0;
+      const economiaAnual = multaMensal * 12;
+      const paybackMeses = multaMensal > 0 && custoBanco > 0 ? custoBanco / multaMensal : 0;
+
+      const hasCrit = fp < 0.92 || phaseResults.some(p => p.status.level === 'crit') || unbalPct > 20 || demExcedida;
+      const hasWarn = phaseResults.some(p => p.status.level === 'warn') || (unbalPct > 10 && unbalPct <= 20);
+      const overall = hasCrit ? 'crit' : (hasWarn ? 'warn' : 'ok');
+
+      lastCalc = {
+        sysKey, sys, vVals, iVals, fp, kw, kva, kvar, unbalPct,
+        phaseResults, demContratada, demExcedida,
+        qcNeeded, bankCommercial, multaMensal, economiaAnual, paybackMeses, overall
+      };
+
+      renderDiagnostico();
+      renderCapacitores();
+      if (!userEditedConclusion) fillAutoConclusion(false);
+    }
+
+    function renderDiagnostico() {
+      const c = lastCalc;
+      const hero = document.getElementById('statusHero');
+      hero.className = 'status-hero ' + c.overall;
+      if (c.overall === 'ok') {
+        document.getElementById('statusIcon').textContent = '✅';
+        document.getElementById('statusTitle').textContent = 'Instalação Dentro dos Padrões Normativos';
+        document.getElementById('statusDesc').textContent = 'Tensões adequadas pelo PRODIST Módulo 8, FP dentro do limite ANEEL (≥ 0,92) e correntes equilibradas.';
+      } else if (c.overall === 'warn') {
+        document.getElementById('statusIcon').textContent = '⚠️';
+        document.getElementById('statusTitle').textContent = 'Ponto de Atenção Identificado';
+        document.getElementById('statusDesc').textContent = 'Há tensão em faixa precária ou desequilíbrio moderado entre fases.';
+      } else {
+        document.getElementById('statusIcon').textContent = '🚨';
+        document.getElementById('statusTitle').textContent = 'Não Conformidade Crítica / Risco de Multa';
+        const issues = [];
+        if (c.fp < 0.92) issues.push(`FP baixo (${fmt(c.fp, 2)}) sujeito a multa`);
+        if (c.phaseResults.some(p => p.status.level !== 'ok')) issues.push('tensão fora da faixa ANEEL');
+        if (c.unbalPct > 10) issues.push(`desequilíbrio de ${fmt(c.unbalPct, 1)}%`);
+        if (c.demExcedida) issues.push('demanda acima do contratado');
+        document.getElementById('statusDesc').textContent = 'Detectado: ' + issues.join('; ') + '.';
+      }
+
+      document.getElementById('kpiKW').textContent = fmt(c.kw) + ' kW';
+      document.getElementById('kpiKVA').textContent = fmt(c.kva) + ' kVA';
+      document.getElementById('kpiKVAR').textContent = fmt(c.kvar) + ' kVAr';
+      document.getElementById('kpiFPSub').textContent = 'FP medido: ' + fmt(c.fp, 2) + (c.fp < 0.92 ? ' (Multa)' : ' (OK)');
+      document.getElementById('kpiUnbal').textContent = c.sys.phases > 1 ? fmt(c.unbalPct, 1) + '%' : 'N/A';
+      document.getElementById('kpiUnbalSub').textContent = c.sys.phases === 1 ? 'Sistema monofásico' : (c.unbalPct > 20 ? 'Crítico — redistribuir' : (c.unbalPct > 10 ? 'Atenção (> 10%)' : 'Equilibrado (≤ 10%)'));
+      document.getElementById('badgeProdistRange').textContent = `${c.sys.okMin}V – ${c.sys.okMax}V`;
+
+      document.getElementById('phaseList').innerHTML = c.phaseResults.map(p => `
+        <div class="phase-row">
+          <span class="phase-name">${p.name}</span>
+          <span class="phase-metrics">${fmt(p.v, 1)} V • ${fmt(p.i, 1)} A</span>
+          <span class="badge ${p.status.badge}">${p.status.label}</span>
+        </div>
+      `).join('');
+
+      const bullets = [];
+      if (c.fp < 0.92) bullets.push(`<strong>Energia Reativa:</strong> FP em ${fmt(c.fp, 2)} (abaixo de 0,92). Banco sugerido: <strong>${c.bankCommercial} kVAr</strong> (${fmt(c.qcNeeded, 1)} kVAr exato) para elevar a ${fmt(targetFP, 2)}.`);
+      else bullets.push(`<strong>Energia Reativa:</strong> FP em ${fmt(c.fp, 2)}, conforme ANEEL (≥ 0,92).`);
+      const badPhases = c.phaseResults.filter(p => p.status.level !== 'ok');
+      if (badPhases.length > 0) bullets.push(`<strong>Tensão (PRODIST Mód. 8):</strong> ${badPhases.map(p => `${p.name} em ${fmt(p.v, 1)}V (${p.status.label})`).join(', ')}. Verificar conexões, queda em ramais ou concessionária.`);
+      else bullets.push(`<strong>Tensão (PRODIST Mód. 8):</strong> Todas as fases na faixa adequada (${c.sys.okMin}V a ${c.sys.okMax}V).`);
+      if (c.sys.phases > 1) bullets.push(c.unbalPct > 10 ? `<strong>Equilíbrio:</strong> Desequilíbrio de ${fmt(c.unbalPct, 1)}%. Recomenda-se redistribuir circuitos entre fases.` : `<strong>Equilíbrio:</strong> Correntes bem distribuídas (${fmt(c.unbalPct, 1)}%).`);
+      if (c.demExcedida) bullets.push(`<strong>Demanda:</strong> ${fmt(c.kw, 2)} kW excede a tolerância de 5% sobre ${fmt(c.demContratada, 1)} kW contratados.`);
+      document.getElementById('diagBullets').innerHTML = bullets.map(b => `<li style="margin-bottom:5px;">${b}</li>`).join('');
+      document.getElementById('svgChartContainer').innerHTML = buildSVGChart(c);
+    }
+
+    function buildSVGChart(c) {
+      const W = 540, H = 190;
+      const maxI = Math.max(10, ...c.phaseResults.map(p => p.i)) * 1.2;
+      const vMinScale = c.sys.vNom * 0.78, vMaxScale = c.sys.vNom * 1.15;
+      const barColors = { ok: '#16A34A', warn: '#D97706', crit: '#DC2626' };
+      const n = c.phaseResults.length, slotW = 210 / n, barW = Math.min(44, slotW * 0.55);
+      const yFromV = v => 152 - ((Math.max(vMinScale, Math.min(vMaxScale, v)) - vMinScale) / (vMaxScale - vMinScale)) * 116;
+      const yOkMin = yFromV(c.sys.okMin), yOkMax = yFromV(c.sys.okMax);
+
+      let vBars = '', iBars = '';
+      c.phaseResults.forEach((p, idx) => {
+        const cxV = 30 + idx * slotW + slotW / 2, yV = yFromV(p.v), hV = Math.max(4, 152 - yV);
+        vBars += `<rect x="${cxV - barW/2}" y="${yV}" width="${barW}" height="${hV}" rx="5" fill="${barColors[p.status.level]}"/><text x="${cxV}" y="${yV - 5}" text-anchor="middle" font-size="11" font-weight="700" fill="#1E293B">${fmt(p.v, 1)}V</text><text x="${cxV}" y="170" text-anchor="middle" font-size="11" font-weight="600" fill="#475569">${p.name}</text>`;
+        const cxI = 300 + idx * slotW + slotW / 2, hI = Math.max(4, (p.i / maxI) * 116), yI = 152 - hI;
+        iBars += `<rect x="${cxI - barW/2}" y="${yI}" width="${barW}" height="${hI}" rx="5" fill="#1B3B63"/><text x="${cxI}" y="${yI - 5}" text-anchor="middle" font-size="11" font-weight="700" fill="#1E293B">${fmt(p.i, 1)}A</text><text x="${cxI}" y="170" text-anchor="middle" font-size="11" font-weight="600" fill="#475569">${p.name}</text>`;
+      });
+
+      return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="font-family:Segoe UI,Roboto,Arial,sans-serif;">
+        <rect x="6" y="6" width="256" height="178" rx="10" fill="#F8FAFC" stroke="#E2E8F0"/>
+        <text x="134" y="24" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0F2744">Tensão por Fase (Faixa ANEEL em verde)</text>
+        <rect x="20" y="${yOkMax}" width="228" height="${Math.max(2, yOkMin - yOkMax)}" fill="#DCFCE7" opacity="0.85"/>
+        <line x1="20" y1="${yOkMin}" x2="248" y2="${yOkMin}" stroke="#16A34A" stroke-dasharray="4,3" stroke-width="1"/>
+        <line x1="20" y1="${yOkMax}" x2="248" y2="${yOkMax}" stroke="#16A34A" stroke-dasharray="4,3" stroke-width="1"/>
+        <line x1="20" y1="152" x2="248" y2="152" stroke="#CBD5E1" stroke-width="1.2"/>
+        ${vBars}
+        <rect x="278" y="6" width="256" height="178" rx="10" fill="#F8FAFC" stroke="#E2E8F0"/>
+        <text x="406" y="24" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0F2744">Corrente por Fase (Equilíbrio)</text>
+        <line x1="292" y1="152" x2="520" y2="152" stroke="#CBD5E1" stroke-width="1.2"/>
+        ${iBars}
+      </svg>`;
+    }
+
+    function renderCapacitores() {
+      const c = lastCalc;
+      document.getElementById('capKvarExact').textContent = c.qcNeeded > 0 ? `${fmt(c.qcNeeded, 2)} kVAr` : 'Não Necessário';
+      document.getElementById('capRecommendation').textContent = c.qcNeeded <= 0
+        ? `O FP atual (${fmt(c.fp, 2)}) já atende a meta (${fmt(targetFP, 2)}). Sem necessidade de capacitores.`
+        : `Sugestão comercial: ${c.bankCommercial} kVAr em ${c.sys.name}. Recomendação: ${c.bankCommercial >= 15 ? 'Banco Automático Multi-estágios (com controlador de FP)' : 'Banco Fixo com proteção dedicada'}.`;
+      document.getElementById('multaMes').textContent = fmtBRL(c.multaMensal);
+      document.getElementById('economiaAno').textContent = `Economia anual: ${fmtBRL(c.economiaAnual)}`;
+      document.getElementById('paybackMes').textContent = c.paybackMeses > 0 ? `${fmt(c.paybackMeses, 1)} meses` : (c.fp >= 0.92 ? 'Sem multa' : '—');
+    }
+
+    function fillAutoConclusion(forceToast) {
+      const c = lastCalc;
+      const lines = [
+        `Medição elétrica em sistema ${c.sys.name}: potência ativa de ${fmt(c.kw, 2)} kW, aparente de ${fmt(c.kva, 2)} kVA, reativa de ${fmt(c.kvar, 2)} kVAr e fator de potência de ${fmt(c.fp, 2)}.`
+      ];
+      const badV = c.phaseResults.filter(p => p.status.level !== 'ok');
+      lines.push(badV.length > 0
+        ? `• Tensão (PRODIST Mód. 8): Não conformidade em ${badV.map(p => `${p.name} (${fmt(p.v, 1)}V — ${p.status.label})`).join(', ')}. Recomenda-se inspeção de conexões e monitoramento junto à concessionária.`
+        : `• Tensão (PRODIST Mód. 8): Todas as fases dentro da faixa adequada (${c.sys.okMin}V a ${c.sys.okMax}V).`);
+      lines.push(c.fp < 0.92
+        ? `• Fator de Potência (REN ANEEL 1.000/2021): Abaixo de 0,92. Recomenda-se banco de capacitores de ${c.bankCommercial} kVAr (exato: ${fmt(c.qcNeeded, 2)} kVAr para FP ${fmt(targetFP, 2)}).`
+        : `• Fator de Potência: Em conformidade com a REN ANEEL 1.000/2021 (≥ 0,92).`);
+      if (c.sys.phases > 1 && c.unbalPct > 10) lines.push(`• Equilíbrio de Fases: Desequilíbrio de ${fmt(c.unbalPct, 1)}%. Recomenda-se remanejamento de circuitos entre fases.`);
+      document.getElementById('obsTecnica').value = lines.join('\n');
+      userEditedConclusion = false;
+      if (forceToast) showToast('Conclusão técnica atualizada');
+    }
+
+    function downloadSampleCSV() {
+      const csv = [
+        'DataHora;VA;VB;VC;IA;IB;IC;FP',
+        '12/12/2026 08:00;125,2;123,0;116,4;62,0;68,5;88,0;0,83',
+        '12/12/2026 14:00;123,8;121,2;113,9;72,0;75,2;98,5;0,79'
+      ].join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = 'modelo_voltcampo.csv';
+      a.click();
+      showToast('Modelo CSV baixado');
+    }
+
+    function handleCSV(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const lines = e.target.result.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (lines.length < 2) { showToast('CSV inválido'); return; }
+        const sep = lines[0].includes(';') ? ';' : ',';
+        const headers = lines[0].split(sep).map(h => h.replace(/['"\s_]/g, '').toUpperCase());
+        const findIdx = keys => headers.findIndex(h => keys.some(k => h === k || h.includes(k)));
+        const idx = {
+          va: findIdx(['VA','VAN','V1']), vb: findIdx(['VB','VBN','V2']), vc: findIdx(['VC','VCN','V3']),
+          ia: findIdx(['IA','I1']), ib: findIdx(['IB','I2']), ic: findIdx(['IC','I3']), fp: findIdx(['FP','PF','FATOR'])
+        };
+        const sum = { va:0, vb:0, vc:0, ia:0, ib:0, ic:0, fp:0 }, cnt = { va:0, vb:0, vc:0, ia:0, ib:0, ic:0, fp:0 };
+        for (let r = 1; r < lines.length; r++) {
+          const cols = lines[r].split(sep);
+          Object.keys(idx).forEach(k => {
+            if (idx[k] >= 0 && cols[idx[k]]) {
+              const v = parseFloat(cols[idx[k]].replace(/['"\s]/g, '').replace(',', '.'));
+              if (!isNaN(v)) { sum[k] += v; cnt[k]++; }
+            }
+          });
+        }
+        if (!cnt.va && !cnt.ia) { showToast('Colunas VA/IA não encontradas'); return; }
+        if (cnt.va) document.getElementById('vA').value = (sum.va / cnt.va).toFixed(1);
+        if (cnt.vb) document.getElementById('vB').value = (sum.vb / cnt.vb).toFixed(1);
+        if (cnt.vc) document.getElementById('vC').value = (sum.vc / cnt.vc).toFixed(1);
+        if (cnt.ia) document.getElementById('iA').value = (sum.ia / cnt.ia).toFixed(1);
+        if (cnt.ib) document.getElementById('iB').value = (sum.ib / cnt.ib).toFixed(1);
+        if (cnt.ic) document.getElementById('iC').value = (sum.ic / cnt.ic).toFixed(1);
+        if (cnt.fp) {
+          const avgFP = Math.max(0.50, Math.min(1.00, sum.fp / cnt.fp)).toFixed(2);
+          document.getElementById('fpInput').value = avgFP;
+          document.getElementById('fpRange').value = avgFP;
+        }
+        if (cnt.va && (sum.va / cnt.va) > 165) {
+          document.getElementById('sysType').value = cnt.vc ? 'tri380' : 'mono220';
+          onSystemChange();
+        }
+        const st = document.getElementById('csvStatus');
+        st.style.display = 'block';
+        st.textContent = `✓ ${lines.length - 1} registros importados de "${file.name}".`;
+        userEditedConclusion = false;
+        recalcAll();
+        showToast('CSV importado!');
+      };
+      reader.readAsText(file, 'UTF-8');
+    }
+
+    function saveProfile() {
+      localStorage.setItem('vc_profile_v1', JSON.stringify({
+        empresa: document.getElementById('profEmpresa').value,
+        nome: document.getElementById('profNome').value,
+        registro: document.getElementById('profRegistro').value,
+        contato: document.getElementById('profContato').value
+      }));
+      showToast('Perfil salvo!');
+    }
+
+    function loadProfile() {
+      try {
+        const p = JSON.parse(localStorage.getItem('vc_profile_v1') || 'null');
+        if (!p) return;
+        if (p.empresa) document.getElementById('profEmpresa').value = p.empresa;
+        if (p.nome) document.getElementById('profNome').value = p.nome;
+        if (p.registro) document.getElementById('profRegistro').value = p.registro;
+        if (p.contato) document.getElementById('profContato').value = p.contato;
+      } catch (e) {}
+    }
+
+    function saveToHistory() {
+      const c = lastCalc;
+      const hist = JSON.parse(localStorage.getItem('vc_history_v1') || '[]');
+      hist.unshift({
+        id: Date.now(),
+        data: document.getElementById('cliData').value || new Date().toISOString().slice(0, 10),
+        cliente: document.getElementById('cliNome').value.trim() || 'Vistoria sem nome',
+        end: document.getElementById('cliEnd').value.trim(),
+        sysKey: c.sysKey,
+        vA: document.getElementById('vA').value, vB: document.getElementById('vB').value, vC: document.getElementById('vC').value,
+        iA: document.getElementById('iA').value, iB: document.getElementById('iB').value, iC: document.getElementById('iC').value,
+        fp: c.fp, kw: c.kw, bank: c.bankCommercial,
+        instModelo: document.getElementById('instModelo').value, instSerie: document.getElementById('instSerie').value,
+        instCert: document.getElementById('instCert').value, instVal: document.getElementById('instVal').value
+      });
+      localStorage.setItem('vc_history_v1', JSON.stringify(hist.slice(0, 30)));
+      renderHistory();
+      showToast('Vistoria salva!');
+    }
+
+    function loadHistoryItem(id) {
+      const item = JSON.parse(localStorage.getItem('vc_history_v1') || '[]').find(x => x.id === id);
+      if (!item) return;
+      document.getElementById('sysType').value = item.sysKey;
+      onSystemChange();
+      ['vA','vB','vC','iA','iB','iC'].forEach(k => document.getElementById(k).value = item[k]);
+      document.getElementById('fpInput').value = Number(item.fp).toFixed(2);
+      document.getElementById('fpRange').value = Number(item.fp).toFixed(2);
+      document.getElementById('cliNome').value = item.cliente;
+      document.getElementById('cliEnd').value = item.end || '';
+      document.getElementById('cliData').value = item.data;
+      document.getElementById('instModelo').value = item.instModelo || '';
+      document.getElementById('instSerie').value = item.instSerie || '';
+      document.getElementById('instCert').value = item.instCert || '';
+      document.getElementById('instVal').value = item.instVal || '';
+      userEditedConclusion = false;
+      recalcAll();
+      switchTab('diagnostico');
+    }
+
+    function deleteHistoryItem(id) {
+      const hist = JSON.parse(localStorage.getItem('vc_history_v1') || '[]').filter(x => x.id !== id);
+      localStorage.setItem('vc_history_v1', JSON.stringify(hist));
+      renderHistory();
+    }
+
+    function clearHistory() {
+      if (!confirm('Apagar todo o histórico salvo?')) return;
+      localStorage.removeItem('vc_history_v1');
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const hist = JSON.parse(localStorage.getItem('vc_history_v1') || '[]');
+      const el = document.getElementById('historyList');
+      if (!hist.length) {
+        el.innerHTML = '<p style="font-size:0.8rem;color:var(--muted);">Nenhuma vistoria salva ainda.</p>';
+        return;
+      }
+      el.innerHTML = hist.map(h => `
+        <div class="hist-item">
+          <div class="hist-info">
+            <strong>${h.cliente}</strong>
+            <span>${h.data.split('-').reverse().join('/')} • ${fmt(h.kw, 1)} kW • FP ${fmt(h.fp, 2)}${h.bank ? ' • ' + h.bank + ' kVAr' : ''}</span>
+          </div>
+          <div class="hist-btns">
+            <button type="button" class="btn btn-outline btn-sm" onclick="loadHistoryItem(${h.id})">Abrir</button>
+            <button type="button" class="btn btn-soft btn-sm" onclick="deleteHistoryItem(${h.id})">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function copyWhatsApp() {
+      const c = lastCalc;
+      const cliente = document.getElementById('cliNome').value.trim() || 'Instalação Vistoriada';
+      const empresa = document.getElementById('profEmpresa').value.trim() || 'VoltCampo';
+      const nome = document.getElementById('profNome').value.trim();
+      const st = c.overall === 'ok' ? '✅ CONFORME' : (c.overall === 'warn' ? '⚠️ ATENÇÃO' : '🚨 CRÍTICO / MULTA');
+      const fases = c.phaseResults.map(p => `• ${p.name}: ${fmt(p.v, 1)}V (${p.status.label}) | ${fmt(p.i, 1)}A`).join('\n');
+      const cap = c.qcNeeded > 0
+        ? `🔋 *Capacitores:* Banco sugerido de *${c.bankCommercial} kVAr* (meta FP ${fmt(targetFP, 2)})${c.multaMensal > 0 ? `\n💰 *Multa estimada:* ${fmtBRL(c.multaMensal)}/mês` : ''}`
+        : `✅ *Fator de Potência:* Conforme ANEEL (≥ 0,92).`;
+      const text = [
+        `⚡ *RESUMO TÉCNICO — VOLTCAMPO*`,
+        `📍 *Local:* ${cliente}`,
+        `🔌 *Sistema:* ${c.sys.name}`,
+        `🚦 *Situação:* ${st}`,
+        ``,
+        `📊 *Potências:* ${fmt(c.kw, 2)} kW | ${fmt(c.kva, 2)} kVA | ${fmt(c.kvar, 2)} kVAr | FP *${fmt(c.fp, 2)}*`,
+        c.sys.phases > 1 ? `⚖️ *Desequilíbrio:* ${fmt(c.unbalPct, 1)}%` : '',
+        ``,
+        fases,
+        ``,
+        cap,
+        ``,
+        `_${empresa}${nome ? ' — ' + nome : ''}_`
+      ].filter(Boolean).join('\n');
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Copiado para o WhatsApp!'));
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); document.body.removeChild(ta);
+        showToast('Copiado para o WhatsApp!');
+      }
+    }
+
+    function generatePDF() {
+      const c = lastCalc;
+      const empresa = document.getElementById('profEmpresa').value.trim() || 'GMN Carvalho Engenharia';
+      const nome = document.getElementById('profNome').value.trim() || 'Responsável Técnico';
+      const reg = document.getElementById('profRegistro').value.trim() || 'CREA-RJ';
+      const contato = document.getElementById('profContato').value.trim();
+      const cli = document.getElementById('cliNome').value.trim() || 'Não informado';
+      const dtRaw = document.getElementById('cliData').value;
+
+      document.getElementById('prEmpresa').textContent = empresa;
+      document.getElementById('prProfInfo').textContent = `${nome} • ${reg}${contato ? ' • ' + contato : ''}`;
+      document.getElementById('prData').textContent = dtRaw ? dtRaw.split('-').reverse().join('/') : new Date().toLocaleDateString('pt-BR');
+      document.getElementById('prSistema').textContent = c.sys.name;
+      document.getElementById('prCliente').textContent = cli;
+      document.getElementById('prEnd').textContent = document.getElementById('cliEnd').value.trim() || 'Rio de Janeiro, RJ';
+      document.getElementById('prInst').textContent = document.getElementById('instModelo').value.trim() || 'Não informado';
+      document.getElementById('prCert').textContent = `Série: ${document.getElementById('instSerie').value || '—'} | Cert.: ${document.getElementById('instCert').value || '—'} (Val.: ${document.getElementById('instVal').value || '—'})`;
+      document.getElementById('prKW').textContent = fmt(c.kw, 2) + ' kW';
+      document.getElementById('prKVA').textContent = fmt(c.kva, 2) + ' kVA';
+      document.getElementById('prKVAR').textContent = fmt(c.kvar, 2) + ' kVAr';
+      document.getElementById('prFP').textContent = fmt(c.fp, 2) + (c.fp < 0.92 ? ' (Não Conforme)' : ' (Conforme)');
+      document.getElementById('prUnbal').textContent = c.sys.phases > 1 ? fmt(c.unbalPct, 1) + '%' : 'N/A';
+      document.getElementById('prPhaseBody').innerHTML = c.phaseResults.map(p => `<tr><td><strong>${p.name}</strong></td><td>${fmt(p.v, 1)} V</td><td>${c.sys.okMin}V a ${c.sys.okMax}V</td><td><strong>${p.status.label}</strong></td><td>${fmt(p.i, 1)} A</td></tr>`).join('');
+      document.getElementById('prChartSlot').innerHTML = buildSVGChart(c);
+      document.getElementById('prCapBox').textContent = c.qcNeeded > 0
+        ? `Cálculo para FP ${fmt(targetFP, 2)}: ${fmt(c.qcNeeded, 2)} kVAr.\nRecomendação comercial: Banco de ${c.bankCommercial} kVAr.\nMulta mensal estimada: ${fmtBRL(c.multaMensal)}/mês (economia anual: ${fmtBRL(c.economiaAnual)}).`
+        : `FP medido (${fmt(c.fp, 2)}) dentro da faixa ANEEL (≥ 0,92). Sem necessidade de banco de capacitores.`;
+      document.getElementById('prObsBox').textContent = document.getElementById('obsTecnica').value.trim();
+      document.getElementById('prSigNome').textContent = nome;
+      document.getElementById('prSigReg').textContent = reg;
+      document.getElementById('prSigCli').textContent = cli;
+      window.print();
+    }
+
+    document.getElementById('obsTecnica').addEventListener('input', () => { userEditedConclusion = true; });
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault(); deferredInstallPrompt = e;
+      document.getElementById('btnInstall').style.display = 'inline-block';
+    });
+    document.getElementById('btnInstall').addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      document.getElementById('btnInstall').style.display = 'none';
+    });
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    }
+
+    document.getElementById('cliData').value = new Date().toISOString().slice(0, 10);
+    loadProfile();
+    renderHistory();
+    onSystemChange();
+  </script>
+</body>
+</html>
